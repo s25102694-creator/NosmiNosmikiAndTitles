@@ -484,3 +484,4 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
         }
         return Collections.emptyList();
     }
+}
