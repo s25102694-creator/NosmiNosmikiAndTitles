@@ -19,7 +19,6 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFlag;
@@ -60,7 +59,11 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
         Bukkit.getPluginManager().registerEvents(this, this);
         if (getCommand("nosmiki") != null) getCommand("nosmiki").setTabCompleter(this);
         if (getCommand("case") != null) getCommand("case").setTabCompleter(this);
-        getLogger().info("NosmiNosmikiAndTitles v1.0 успешно запущен!");
+        if (getCommand("tshop") != null) getCommand("tshop").setTabCompleter(this);
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            new NosmiPapiExpansion(this).register();
+        }
+        getLogger().info("NosmiNosmikiAndTitles v1.1 успешно запущен!");
     }
 
     private void loadData() {
@@ -104,6 +107,15 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
     public void setKeys(UUID uuid, String caseId, int amount) {
         dataConfig.set("players." + uuid + ".keys." + caseId, Math.max(0, amount));
         saveData();
+    }
+
+    public String getFormattedTitle(UUID uuid) {
+        String active = dataConfig.getString("players." + uuid + ".active_title", "");
+        if (!active.isEmpty() && getConfig().contains("titles." + active)) {
+            String disp = getConfig().getString("titles." + active + ".display", "");
+            return LegacyComponentSerializer.legacySection().serialize(color(disp)) + " ";
+        }
+        return "";
     }
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
@@ -219,11 +231,51 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
             }
             return true;
         }
-
         if (!(sender instanceof Player player)) return true;
 
         if (cmd.equals("nshop")) { openMainShop(player); return true; }
-        if (cmd.equals("tshop")) { openTitleShop(player); return true; }
+
+        if (cmd.equals("tshop")) {
+            if (args.length > 0 && (player.isOp() || player.hasPermission("nosmiki.admin"))) {
+                if (args[0].equalsIgnoreCase("create") || args[0].equalsIgnoreCase("создать")) {
+                    if (args.length < 4) {
+                        player.sendMessage(color("&#FF0055[Титулы] &cПример: /tshop create boss \"&#FF0055[Босс]\" 5000"));
+                        return true;
+                    }
+                    String tId = args[1].toLowerCase().replaceAll("[^a-z0-9_]", "");
+                    String priceStr = args[args.length - 1];
+                    long price;
+                    try { price = Long.parseLong(priceStr); } catch (NumberFormatException e) {
+                        player.sendMessage(color("&#FF0055[Титулы] &cПоследним аргументом укажите цену числом!"));
+                        return true;
+                    }
+                    StringBuilder dispBuilder = new StringBuilder();
+                    for (int i = 2; i < args.length - 1; i++) {
+                        if (i > 2) dispBuilder.append(" ");
+                        dispBuilder.append(args[i]);
+                    }
+                    String disp = dispBuilder.toString().replace("\"", "").replace("«", "").replace("»", "");
+                    getConfig().set("titles." + tId + ".display", disp);
+                    getConfig().set("titles." + tId + ".price", price);
+                    saveConfig();
+                    player.sendMessage(color("&#00FF80[Титулы] &fТитул " + disp + " &f(&e" + tId + "&f) создан за &#FFD700" + price + " носмиков&f!"));
+                    return true;
+                }
+                if (args[0].equalsIgnoreCase("delete") || args[0].equalsIgnoreCase("удалить")) {
+                    if (args.length < 2 || !getConfig().contains("titles." + args[1].toLowerCase())) {
+                        player.sendMessage(color("&#FF0055[Титулы] &cУкажите существующий ID титула!"));
+                        return true;
+                    }
+                    String tId = args[1].toLowerCase();
+                    getConfig().set("titles." + tId, null);
+                    saveConfig();
+                    player.sendMessage(color("&#FFAA00[Титулы] &fТитул &e" + tId + " &fудалён из магазина."));
+                    return true;
+                }
+            }
+            openTitleShop(player);
+            return true;
+        }
 
         if (cmd.equals("kit")) {
             if (args.length == 0) { openKitsMenu(player); return true; }
@@ -258,6 +310,7 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
         }
         return true;
     }
+
     @EventHandler
     public void onCaseBlockPlace(BlockPlaceEvent event) {
         ItemMeta meta = event.getItemInHand().getItemMeta();
@@ -314,134 +367,6 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
             event.getPlayer().sendMessage(color("&#FF0055[Кейсы] &cНельзя сломать кейс! Админ может убрать его через Shift + ЛКМ."));
         }
     }
-
-    private void openCasesMenu(Player player) {
-        Inventory inv = Bukkit.createInventory(null, 27, TITLE_CASES);
-        fillBorder(inv, Material.BLACK_STAINED_GLASS_PANE, Material.PURPLE_STAINED_GLASS_PANE);
-
-        addCaseIcon(inv, player, "super", 11);
-        addCaseIcon(inv, player, "free", 15);
-
-        inv.setItem(22, makeItem(Material.SUNFLOWER, "&#FFD700&lМагазин носмиков (/nshop)",
-                Collections.singletonList("&7Купить ключи от Фри ДК за 8,000 носмиков")));
-        player.openInventory(inv);
-    }
-
-    private void addCaseIcon(Inventory inv, Player player, String cId, int slot) {
-        String name = getConfig().getString("cases." + cId + ".name", cId);
-        Material mat = Material.matchMaterial(getConfig().getString("cases." + cId + ".material", "CHEST"));
-        if (mat == null) mat = Material.CHEST;
-        int keys = getKeys(player.getUniqueId(), cId);
-        boolean buyable = getConfig().getBoolean("cases." + cId + ".buyable", false);
-        long price = getConfig().getLong("cases." + cId + ".price", 8000L);
-
-        List<String> lore = new ArrayList<>(getConfig().getStringList("cases." + cId + ".lore"));
-        lore.add("");
-        lore.add("&fВаших ключей: &#00FF80" + keys + " шт.");
-        if (keys > 0) {
-            lore.add("&aЛКМ &7— открыть кейс!");
-        } else if (buyable) {
-            lore.add("&eПКМ &7— купить 1 ключ за &#FFD700" + price + " носмиков");
-        } else {
-            lore.add("&cЭтот кейс нельзя купить за носмики!");
-        }
-        inv.setItem(slot, makeItem(mat, name, lore));
-    }
-
-    private void startCaseSpin(Player player, String cId) {
-        if (spinning.contains(player.getUniqueId())) return;
-        ConfigurationSection rewardsSec = getConfig().getConfigurationSection("cases." + cId + ".rewards");
-        if (rewardsSec == null) return;
-
-        List<String> pool = new ArrayList<>();
-        for (String rKey : rewardsSec.getKeys(false)) {
-            int chance = Math.max(1, rewardsSec.getInt(rKey + ".chance", 10));
-            for (int i = 0; i < chance; i++) pool.add(rKey);
-        }
-        if (pool.isEmpty()) return;
-
-        Random rnd = new Random();
-        String winKey = pool.get(rnd.nextInt(pool.size()));
-
-        spinning.add(player.getUniqueId());
-        Inventory spinInv = Bukkit.createInventory(null, 27, TITLE_SPIN);
-        fillBorder(spinInv, Material.GRAY_STAINED_GLASS_PANE, Material.YELLOW_STAINED_GLASS_PANE);
-        spinInv.setItem(4, makeItem(Material.HOPPER, "&#FFD700▼ ВАШ ПРИЗ ▼", Collections.emptyList()));
-        spinInv.setItem(22, makeItem(Material.HOPPER, "&#FFD700▲ ВАШ ПРИЗ ▲", Collections.emptyList()));
-        player.openInventory(spinInv);
-
-        List<String> keysList = new ArrayList<>(rewardsSec.getKeys(false));
-
-        new BukkitRunnable() {
-            int step = 0;
-            final int totalSteps = 22;
-
-            @Override
-            public void run() {
-                if (!player.isOnline()) {
-                    spinning.remove(player.getUniqueId());
-                    cancel();
-                    return;
-                }
-                for (int slot = 10; slot <= 16; slot++) {
-                    String rKey = (step >= totalSteps && slot == 13) ? winKey : keysList.get(rnd.nextInt(keysList.size()));
-                    String rName = rewardsSec.getString(rKey + ".name", rKey);
-                    Material rMat = Material.matchMaterial(rewardsSec.getString(rKey + ".material", "NETHER_STAR"));
-                    if (rMat == null) rMat = Material.NETHER_STAR;
-                    spinInv.setItem(slot, makeItem(rMat, rName, Collections.emptyList()));
-                }
-                player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 0.8f, 1.4f);
-
-                if (step >= totalSteps) {
-                    spinning.remove(player.getUniqueId());
-                    cancel();
-                    String winName = rewardsSec.getString(winKey + ".name", winKey);
-                    String caseName = getConfig().getString("cases." + cId + ".name", cId);
-                    for (String cmd : rewardsSec.getStringList(winKey + ".commands")) {
-                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd.replace("%player%", player.getName()));
-                    }
-                    player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.1f);
-                    Bukkit.broadcast(color("&#FFD700&l[Кейсы] &fИгрок &#FFAA00" + player.getName() + " &fоткрыл " + caseName + " &fи выбил " + winName + "&f!"));
-
-                    Firework fw = player.getWorld().spawn(player.getLocation().add(0, 1, 0), Firework.class);
-                    FireworkMeta fwm = fw.getFireworkMeta();
-                    fwm.addEffect(FireworkEffect.builder().withColor(Color.ORANGE, Color.YELLOW).withFade(Color.RED).with(FireworkEffect.Type.BALL_LARGE).build());
-                    fwm.setPower(1);
-                    fw.setFireworkMeta(fwm);
-                }
-                step++;
-            }
-        }.runTaskTimer(this, 0L, 3L);
-    }
-    private void openMainShop(Player player) {
-        Inventory inv = Bukkit.createInventory(null, 45, TITLE_MAIN);
-        fillBorder(inv, Material.BLACK_STAINED_GLASS_PANE, Material.ORANGE_STAINED_GLASS_PANE);
-
-        long bal = getNosmiki(player.getUniqueId());
-        inv.setItem(4, makeItem(Material.SUNFLOWER, "&#FFD700&lВаш баланс: &#00FF80" + bal + " носмиков",
-                Arrays.asList("&7Курс сервера: &#FFAA00100 носмиков = 1₽", "", "&eВыберите нужную категорию ниже:")));
-
-        inv.setItem(20, makeItem(Material.NETHERITE_CHESTPLATE, "&#FF3333&lДонат-Киты",
-                Arrays.asList("&7Уникальные наборы экипировки:", "&8▪ &#FF3333Убийца &7(30,000 носмиков)", "&8▪ &#00E5FFКиборг &7(50,000 носмиков)", "&8▪ &#FFD700БОГ &7(70,000 носмиков)", "", "&aНажмите, чтобы открыть")));
-
-        inv.setItem(21, makeItem(Material.NETHERITE_SCRAP, "&#FF0055&lТрапки и Скины",
-                Arrays.asList("&7Редкие ловушки и свитки скинов", "&7(Трапка WOW, Смерти, Богская)", "", "&aНажмите, чтобы открыть")));
-
-        inv.setItem(22, makeItem(Material.TOTEM_OF_UNDYING, "&#FFD700&lТалисманы и Руны",
-                Arrays.asList("&7Мощные артефакты для PvP", "", "&aНажмите, чтобы открыть")));
-
-        inv.setItem(23, makeItem(Material.ENDER_CHEST, "&#AA00FF&lДонат-Кейсы",
-                Arrays.asList("&7Купить ключи от Фри ДК (8,000 носмиков)", "&7Открыть кейсы: &#FFAA00/case", "", "&aНажмите, чтобы открыть")));
-
-        inv.setItem(24, makeItem(Material.GOLD_INGOT, "&#00FF80&lУслуги и Валюта",
-                Arrays.asList("&7Игровая валюта и полезные услуги", "", "&aНажмите, чтобы открыть")));
-
-        inv.setItem(40, makeItem(Material.NAME_TAG, "&#00E5FF&lМагазин Титулов (/tshop)",
-                Arrays.asList("&7Купить и надеть красивый титул в чат", "", "&eНажмите, чтобы перейти")));
-
-        player.openInventory(inv);
-    }
-
     private void openKitsMenu(Player player) {
         Inventory inv = Bukkit.createInventory(null, 27, TITLE_KITS);
         fillBorder(inv, Material.GRAY_STAINED_GLASS_PANE, Material.RED_STAINED_GLASS_PANE);
@@ -459,7 +384,7 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
         long price = getConfig().getLong("kits." + id + ".price", 30000L);
         boolean bought = dataConfig.getBoolean("players." + player.getUniqueId() + ".kits." + id, false) || player.isOp();
 
-        List<String> lore = new ArrayList<>();
+        var lore = new ArrayList<String>();
         lore.add("&7Эксклюзивный донат-набор");
         lore.add("");
         lore.add("&fЦена: &#FFD700" + price + " носмиков");
@@ -476,7 +401,7 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
 
         ConfigurationSection sec = getConfig().getConfigurationSection("shop-items." + catKey);
         if (sec != null) {
-            int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
+            int[] slots = new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
             int i = 0;
             for (String itemKey : sec.getKeys(false)) {
                 if (i >= slots.length) break;
@@ -484,7 +409,7 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
                 if (mat == null) mat = Material.PAPER;
                 String name = sec.getString(itemKey + ".name", itemKey);
                 long price = sec.getLong(itemKey + ".price", 1000L);
-                List<String> lore = new ArrayList<>(sec.getStringList(itemKey + ".lore"));
+                var lore = new ArrayList<String>(sec.getStringList(itemKey + ".lore"));
                 lore.add("");
                 lore.add("&fЦена: &#FFD700" + price + " носмиков");
                 lore.add("&aНажмите, чтобы купить!");
@@ -503,7 +428,7 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
         String activeTitle = dataConfig.getString("players." + player.getUniqueId() + ".active_title", "");
         ConfigurationSection sec = getConfig().getConfigurationSection("titles");
         if (sec != null) {
-            int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
+            int[] slots = new int[]{10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
             int i = 0;
             for (String tKey : sec.getKeys(false)) {
                 if (i >= slots.length) break;
@@ -512,7 +437,7 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
                 boolean owned = dataConfig.getBoolean("players." + player.getUniqueId() + ".titles." + tKey, false) || player.isOp();
                 boolean isEquipped = activeTitle.equals(tKey);
 
-                List<String> lore = new ArrayList<>();
+                var lore = new ArrayList<String>();
                 lore.add("&7Вид в чате: " + disp + " &f" + player.getName());
                 lore.add("");
                 if (isEquipped) {
@@ -532,197 +457,6 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
         inv.setItem(40, makeItem(Material.BARRIER, "&#FF5555Снять текущий титул", Collections.emptyList()));
         player.openInventory(inv);
     }
-    @EventHandler
-    public void onMenuClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player)) return;
-        String title = event.getView().getTitle();
-        if (!title.equals(TITLE_MAIN) && !title.equals(TITLE_KITS)
-                && !title.startsWith(TITLE_CAT_PREFIX) && !title.equals(TITLE_TSHOP)
-                && !title.equals(TITLE_CASES) && !title.equals(TITLE_SPIN)) return;
-
-        event.setCancelled(true);
-        if (title.equals(TITLE_SPIN)) return;
-
-        ItemStack clicked = event.getCurrentItem();
-        if (clicked == null || clicked.getType() == Material.AIR) return;
-        int slot = event.getRawSlot();
-
-        if (title.equals(TITLE_CASES)) {
-            if (slot == 22) { openMainShop(player); return; }
-            String cId = (slot == 11) ? "super" : (slot == 15 ? "free" : null);
-            if (cId == null) return;
-
-            int keys = getKeys(player.getUniqueId(), cId);
-            if (event.isLeftClick() && keys > 0) {
-                setKeys(player.getUniqueId(), cId, keys - 1);
-                startCaseSpin(player, cId);
-                return;
-            }
-            if (event.isRightClick() && getConfig().getBoolean("cases." + cId + ".buyable", false)) {
-                long price = getConfig().getLong("cases." + cId + ".price", 8000L);
-                long bal = getNosmiki(player.getUniqueId());
-                if (bal < price) {
-                    player.sendMessage(color("&#FF0055[Кейсы] &cНедостаточно носмиков! Нужно: &#FFD700" + price + " шт."));
-                    player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-                    return;
-                }
-                setNosmiki(player.getUniqueId(), bal - price);
-                setKeys(player.getUniqueId(), cId, keys + 1);
-                player.sendMessage(color("&#00FF80[Кейсы] &fВы купили 1 ключ от " + getConfig().getString("cases." + cId + ".name", cId) + "&f!"));
-                player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
-                openCasesMenu(player);
-            } else {
-                player.sendMessage(color("&#FF0055[Кейсы] &cУ вас нет ключей от этого кейса!"));
-                player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-            }
-            return;
-        }
-
-        if (title.equals(TITLE_MAIN)) {
-            if (slot == 20) openKitsMenu(player);
-            else if (slot == 21) openCategoryMenu(player, "traps", "Трапки и Скины");
-            else if (slot == 22) openCategoryMenu(player, "talismans", "Талисманы и Руны");
-            else if (slot == 23) openCategoryMenu(player, "cases", "Донат-Кейсы");
-            else if (slot == 24) openCategoryMenu(player, "services", "Услуги и Валюта");
-            else if (slot == 40) openTitleShop(player);
-            return;
-        }
-
-        if (title.equals(TITLE_KITS)) {
-            if (slot == 22) { openMainShop(player); return; }
-            String kitId = switch (slot) { case 11 -> "killer"; case 13 -> "kiborg"; case 15 -> "bog"; default -> null; };
-            if (kitId == null) return;
-
-            boolean bought = dataConfig.getBoolean("players." + player.getUniqueId() + ".kits." + kitId, false) || player.isOp();
-            if (bought) { player.closeInventory(); player.performCommand("kit " + kitId); return; }
-
-            long price = getConfig().getLong("kits." + kitId + ".price", 30000L);
-            long bal = getNosmiki(player.getUniqueId());
-            if (bal < price) {
-                player.sendMessage(color("&#FF0055[Магазин] &cНедостаточно носмиков! Нужно: &#FFD700" + price + " шт."));
-                player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-                return;
-            }
-            setNosmiki(player.getUniqueId(), bal - price);
-            dataConfig.set("players." + player.getUniqueId() + ".kits." + kitId, true);
-            saveData();
-            player.sendMessage(color("&#00FF80[Магазин] &fВы купили кит " + getConfig().getString("kits." + kitId + ".name", kitId) + "&f!"));
-            player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
-            openKitsMenu(player);
-            return;
-        }
-
-        if (title.startsWith(TITLE_CAT_PREFIX)) {
-            if (slot == 31) { openMainShop(player); return; }
-            ItemMeta meta = clicked.getItemMeta();
-            if (meta == null || meta.getLore() == null) return;
-            for (String line : meta.getLore()) {
-                if (line.contains("ID:")) {
-                    String path = line.substring(line.indexOf("ID:") + 3).trim();
-                    long price = getConfig().getLong("shop-items." + path + ".price", 1000L);
-                    long bal = getNosmiki(player.getUniqueId());
-                    if (bal < price) {
-                        player.sendMessage(color("&#FF0055[Магазин] &cНедостаточно носмиков! Нужно: &#FFD700" + price + " шт."));
-                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-                        return;
-                    }
-                    setNosmiki(player.getUniqueId(), bal - price);
-                    for (String cmd : getConfig().getStringList("shop-items." + path + ".commands")) {
-                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd.replace("%player%", player.getName()));
-                    }
-                    player.sendMessage(color("&#00FF80[Магазин] &fВы купили " + getConfig().getString("shop-items." + path + ".name", path) + "&f!"));
-                    player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.2f);
-                    return;
-                }
-            }
-        }
-
-        if (title.equals(TITLE_TSHOP)) {
-            if (slot == 40) {
-                dataConfig.set("players." + player.getUniqueId() + ".active_title", "");
-                saveData();
-                player.sendMessage(color("&#FFAA00[Титулы] &fВы сняли активный титул."));
-                openTitleShop(player);
-                return;
-            }
-            ItemMeta meta = clicked.getItemMeta();
-            if (meta == null || meta.getLore() == null) return;
-            for (String line : meta.getLore()) {
-                if (line.contains("TID:")) {
-                    String tKey = line.substring(line.indexOf("TID:") + 4).trim();
-                    boolean owned = dataConfig.getBoolean("players." + player.getUniqueId() + ".titles." + tKey, false) || player.isOp();
-                    if (owned) {
-                        if (event.isRightClick()) {
-                            dataConfig.set("players." + player.getUniqueId() + ".active_title", "");
-                            saveData();
-                            player.sendMessage(color("&#FFAA00[Титулы] &fТитул снят."));
-                        } else {
-                            dataConfig.set("players." + player.getUniqueId() + ".active_title", tKey);
-                            saveData();
-                            player.sendMessage(color("&#00FF80[Титулы] &fВы надели титул " + getConfig().getString("titles." + tKey + ".display", tKey) + "&f!"));
-                        }
-                        openTitleShop(player);
-                        return;
-                    }
-                    long price = getConfig().getLong("titles." + tKey + ".price", 2000L);
-                    long bal = getNosmiki(player.getUniqueId());
-                    if (bal < price) {
-                        player.sendMessage(color("&#FF0055[Титулы] &cНедостаточно носмиков! Нужно: &#FFD700" + price + " шт."));
-                        player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-                        return;
-                    }
-                    setNosmiki(player.getUniqueId(), bal - price);
-                    dataConfig.set("players." + player.getUniqueId() + ".titles." + tKey, true);
-                    dataConfig.set("players." + player.getUniqueId() + ".active_title", tKey);
-                    saveData();
-                    player.sendMessage(color("&#00FF80[Титулы] &fВы купили и надели титул " + getConfig().getString("titles." + tKey + ".display", tKey) + "&f!"));
-                    player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
-                    openTitleShop(player);
-                    return;
-                }
-            }
-        }
-    }
-
-    @EventHandler
-    public void onChat(AsyncPlayerChatEvent event) {
-        Player p = event.getPlayer();
-        String active = dataConfig.getString("players." + p.getUniqueId() + ".active_title", "");
-        if (!active.isEmpty() && getConfig().contains("titles." + active)) {
-            String disp = getConfig().getString("titles." + active + ".display", "");
-            String coloredTitle = LegacyComponentSerializer.legacySection().serialize(color(disp));
-            event.setFormat(coloredTitle + " §r" + event.getFormat());
-        }
-    }
-
-    private void fillBorder(Inventory inv, Material fill, Material corner) {
-        int size = inv.getSize();
-        ItemStack fillItem = makeItem(fill, " ", Collections.emptyList());
-        ItemStack cornerItem = makeItem(corner, "&#FFAA00✦ Nosmiworld ✦", Collections.emptyList());
-        for (int i = 0; i < size; i++) {
-            if (i < 9 || i >= size - 9 || i % 9 == 0 || i % 9 == 8) {
-                inv.setItem(i, (i == 0 || i == 8 || i == size - 9 || i == size - 1) ? cornerItem : fillItem);
-            }
-        }
-    }
-
-    private ItemStack makeItem(Material mat, String name, List<String> loreLines) {
-        ItemStack item = new ItemStack(mat);
-        ItemMeta meta = item.getItemMeta();
-        if (meta != null) {
-            meta.displayName(color(name));
-            List<Component> lore = new ArrayList<>();
-            for (String l : loreLines) lore.add(color(l));
-            meta.lore(lore);
-            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
-            if (mat == Material.TOTEM_OF_UNDYING || mat == Material.NETHERITE_CHESTPLATE || mat == Material.ENDER_CHEST) {
-                meta.addEnchant(Enchantment.UNBREAKING, 1, true);
-            }
-            item.setItemMeta(meta);
-        }
-        return item;
-    }
-
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!sender.isOp() && !sender.hasPermission("nosmiki.admin")) return Collections.emptyList();
@@ -741,22 +475,12 @@ public class NosmiNosmikiAndTitles extends JavaPlugin implements Listener, TabCo
             if (args.length == 3 && args[0].equalsIgnoreCase("give")) return Arrays.asList("super", "free");
             if (args.length == 4 && args[0].equalsIgnoreCase("give")) return Arrays.asList("1", "3", "5", "10");
         }
+        if (cmd.equals("tshop")) {
+            if (args.length == 1) return Arrays.asList("create", "delete");
+            if (args.length == 2 && args[0].equalsIgnoreCase("delete")) {
+                ConfigurationSection sec = getConfig().getConfigurationSection("titles");
+                if (sec != null) return new ArrayList<>(sec.getKeys(false));
+            }
+        }
         return Collections.emptyList();
     }
-
-    private Component color(String text) {
-        if (text == null || text.isEmpty()) return Component.empty();
-        Matcher matcher = HEX_PATTERN.matcher(text);
-        StringBuilder buffer = new StringBuilder();
-        while (matcher.find()) {
-            String hex = matcher.group(1);
-            StringBuilder replacement = new StringBuilder("§x");
-            for (char c : hex.toCharArray()) {
-                replacement.append('§').append(c);
-            }
-            matcher.appendReplacement(buffer, replacement.toString());
-        }
-        matcher.appendTail(buffer);
-        return LegacyComponentSerializer.legacySection().deserialize(buffer.toString().replace('&', '§'));
-    }
-}
