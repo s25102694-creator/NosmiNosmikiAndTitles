@@ -1,0 +1,233 @@
+kit-cooldown: 86400
+
+kits:
+  killer:
+    name: "&#FF3333&lУБИЙЦА"
+    price: 30000
+    permission: "nosmiki.kit.killer"
+    commands:
+      - "lp user %player% permission set nosmiki.kit.killer true"
+      - "give %player% netherite_sword 1"
+      - "give %player% netherite_helmet 1"
+      - "give %player% netherite_chestplate 1"
+      - "give %player% netherite_leggings 1"
+      - "give %player% netherite_boots 1"
+      - "give %player% golden_apple 16"
+      - "give %player% ender_pearl 16"
+  kiborg:
+    name: "&#00E5FF&lКИБОРГ"
+    price: 50000
+    permission: "nosmiki.kit.kiborg"
+    commands:
+      - "lp user %player% permission set nosmiki.kit.kiborg true"
+      - "give %player% netherite_sword 1"
+      - "give %player% netherite_helmet 1"
+      - "give %player% netherite_chestplate 1"
+      - "give %player% netherite_leggings 1"
+      - "give %player% netherite_boots 1"
+      - "give %player% enchanted_golden_apple 4"
+      - "give %player% totem_of_undying 3"
+  bog:
+    name: "&#FFD700&lБОГ"
+    price: 70000
+    permission: "nosmiki.kit.bog"
+    commands:
+      - "lp user %player% permission set nosmiki.kit.bog true"
+      - "give %player% netherite_sword 1"
+      - "give %player% netherite_helmet 1"
+      - "give %player% netherite_chestplate 1"
+      - "give %player% netherite_leggings 1"
+      - "give %player% netherite_boots 1"
+      - "give %player% enchanted_golden_apple 8"
+      - "give %player% totem_of_undying 5"
+      - "nct выдать god %player% 1"
+
+cases:
+  super:
+    name: "&#FF0055&lСупер ДК"
+    material: ENDER_CHEST
+    buyable: false
+    price: 0
+    lore:
+      - "&7Эксклюзивный кейс (нельзя купить в шопе)"
+      - ""
+      - "&6Шансы выпадения:"
+      - "&8▪ &#FF0055&lТопер &7— &e10%"
+      - "&8▪ &#FFAA00&lНосмик &7— &e20%"
+      - "&8▪ &#00E5FF&lФейм &7— &e29%"
+      - "&8▪ &#AA00FF&lМагистр &7— &e41%"
+    rewards:
+      toper:
+        name: "&#FF0055&lПривилегия ТОПЕР"
+        material: NETHER_STAR
+        chance: 10
+        commands:
+          - "lp user %player% parent add toper"
+      nosmik:
+        name: "&#FFAA00&lПривилегия НОСМИК"
+        material: TOTEM_OF_UNDYING
+        chance: 20
+        commands:
+          - "lp user %player% parent add nosmik"
+      fame:
+        name: "&#00E5FF&lПривилегия ФЕЙМ"
+        material: DIAMOND_BLOCK
+        chance: 29
+        commands:
+          - "lp user %player% parent add fame"
+      magistr:
+        name: "&#AA00FF&lПривилегия МАГИСТР"
+        material: AMETHYST_BLOCK
+        chance: 41
+        commands:
+          - "lp user %player% parent add magistr"
+
+  free:
+    name: "&#00FF80&lФри ДК"
+    material: CHEST
+    buyable: true
+    price: 8000
+    lore:
+      - "&7Донат-кейс за 8,000 носмиков"
+      - ""
+      - "&6Шансы выпадения:"
+      - "&8▪ &#00FF80&lХранитель &7— &e30%"
+      - "&8▪ &#AA00FF&lАлхимик &7— &e30%"
+      - "&8▪ &#00E5FF&lСтраж &7— &e25%"
+      - "&8▪ &#FF3333&lДьявол &7— &e15%"
+    rewards:
+      hranitel:
+        name: "&#00FF80&lПривилегия ХРАНИТЕЛЬ"
+        material: EMERALD_BLOCK
+        chance: 30
+        commands:
+          - "lp user %player% parent add hranitel"
+      alhimik:
+        name: "&#AA00FF&lПривилегия АЛХИМИК"
+        material: BREWING_STAND
+        chance: 30
+        commands:
+          - "lp user %player% parent add alhimik"
+      strazh:
+        name: "&#00E5FF&lПривилегия СТРАЖ"
+        material: SHIELD
+        chance: 25
+        commands:
+          - "lp user %player% parent add strazh"
+      dyavol:
+        name: "&#FF3333&lПривилегия ДЬЯВОЛ"
+        material: NETHERITE_INGOT
+        chance: 15
+        commands:
+          - "lp user %player% parent add dyavol"
+
+shop-items:
+  traps:
+    wow:
+      material: PAPER
+      name: "&#FF0055&lСвиток: Трапка WOW"
+      price: 2500
+      lore:
+        - "&7Уникальный радужный скин трапки"
+      commands:
+        - "xtrap give itemskin wow_trap %player% 1"
+    smert:
+      material: PAPER
+      name: "&#AA0000&lСвиток: Трапка СМЕРТИ"
+      price: 4500
+      lore:
+        - "&7Клетка испытаний на 30 сек с дебаффами"
+      commands:
+        - "xtrap give itemskin smert_trap %player% 1"
+    god_trap:
+      material: PAPER
+      name: "&#FFD700&lСвиток: Богская Трапка"
+      price: 6500
+      lore:
+        - "&7Сингулярная трапка с притяжением и молниями"
+      commands:
+        - "xtrap give itemskin god_trap %player% 1"
+    pack_traps:
+      material: NETHERITE_SCRAP
+      name: "&#FF8C00&lНабор обычных трапок (5 шт.)"
+      price: 1500
+      lore:
+        - "&7Базовые PvP-трапки для замесов"
+      commands:
+        - "xtrap give trap %player% 5"
+
+  talismans:
+    krush:
+      material: TOTEM_OF_UNDYING
+      name: "&#FF0055&lТалисман Крушителя"
+      price: 8000
+      lore:
+        - "&7Мощный боевой талисман из /nct"
+      commands:
+        - "nct выдать krush %player% 1"
+    god_tal:
+      material: TOTEM_OF_UNDYING
+      name: "&#FFD700&lРуна Бога"
+      price: 15000
+      lore:
+        - "&7Легендарная руна на урон, броню и ХП"
+      commands:
+        - "nct выдать god %player% 1"
+
+  cases:
+    free_dk:
+      material: CHEST
+      name: "&#00FF80&lФри ДК (1 ключ)"
+      price: 8000
+      lore:
+        - "&7Открыть кейс можно в /case"
+        - "&7Внутри: Хранитель, Алхимик, Страж, Дьявол!"
+      commands:
+        - "case give %player% free 1"
+
+  services:
+    unwarn:
+      material: GOLDEN_APPLE
+      name: "&#00FF80&lСнятие Варнов / Очистка"
+      price: 5000
+      lore:
+        - "&7Снимает активные предупреждения"
+      commands:
+        - "unwarn %player%"
+    money_pack:
+      material: GOLD_INGOT
+      name: "&#FFD700&lМешок игровой валюты ($50,000)"
+      price: 2000
+      lore:
+        - "&7Мгновенное пополнение игрового баланса"
+      commands:
+        - "eco give %player% 50000"
+
+titles:
+  king:
+    display: "&#FFD700[Король Анархии]"
+    price: 4000
+  killer:
+    display: "&#FF0055[Убийца]"
+    price: 2500
+  god:
+    display: "&#FFAA00[БОГ]"
+    price: 6000
+  legend:
+    display: "&#00E5FF[Легенда]"
+    price: 3500
+  punisher:
+    display: "&#AA0000[Каратель]"
+    price: 3000
+  toxic:
+    display: "&#55FF00[Токсик]"
+    price: 2000
+  cyborg:
+    display: "&#00FFFF[Киборг]"
+    price: 4500
+  major:
+    display: "&#FF66B2[Мажор]"
+    price: 5000
+  hunter:
+    display: "&#FF8C00[Охотник]"
+    price: 1500
