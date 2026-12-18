@@ -1,0 +1,23 @@
+name: NosmiNosmikiAndTitles
+version: 1.0
+main: ru.nosmiworld.NosmiNosmikiAndTitles
+api-version: '1.21'
+author: Nosmiworld
+commands:
+  nshop:
+    description: Донат-магазин за носмики
+    aliases: [shop, nosmishop, nosmikshop]
+  tshop:
+    description: Магазин и выбор титулов
+    aliases: [titleshop, title]
+  nosmiki:
+    description: Управление валютой носмики
+  kit:
+    description: Получение купленных донат-китов
+  case:
+    description: Меню и управление донат-кейсами
+    aliases: [cases]
+permissions:
+  nosmiki.admin:
+    description: Управление носмиками и кейсами
+    default: op
