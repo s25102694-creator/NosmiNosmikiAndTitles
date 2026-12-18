@@ -1,14 +1,15 @@
 name: NosmiNosmikiAndTitles
-version: 1.0
+version: 1.1
 main: ru.nosmiworld.NosmiNosmikiAndTitles
 api-version: '1.21'
 author: Nosmiworld
+softdepend: [PlaceholderAPI]
 commands:
   nshop:
     description: Донат-магазин за носмики
     aliases: [shop, nosmishop, nosmikshop]
   tshop:
-    description: Магазин и выбор титулов
+    description: Магазин и создание титулов
     aliases: [titleshop, title]
   nosmiki:
     description: Управление валютой носмики
@@ -19,5 +20,5 @@ commands:
     aliases: [cases]
 permissions:
   nosmiki.admin:
-    description: Управление носмиками и кейсами
+    description: Управление носмиками, титулами и кейсами
     default: op
